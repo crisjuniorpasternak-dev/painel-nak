@@ -17,6 +17,9 @@
     "api/dados.js": {
       "maxDuration": 30
     },
+    "api/repasse.js": {
+      "maxDuration": 300
+    },
     "api/conferencia.js": {
       "maxDuration": 30
     }

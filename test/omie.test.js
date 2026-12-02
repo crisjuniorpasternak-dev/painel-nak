@@ -7,6 +7,8 @@ import { sincronizar } from '../lib/sync.js';
 import { sincronizarOmie, dataOmie, numeroPedido } from '../lib/sync_omie.js';
 import { montarDadosOmie, conferencia } from '../lib/dados_omie.js';
 import { q } from '../lib/db.js';
+import { previaOmie, repassarOmie } from '../lib/repasse_omie.js';
+import { historico } from '../lib/repasse.js';
 
 const linhas = JSON.parse(fs.readFileSync(new URL('./amostra_negocios.json', import.meta.url)));
 process.env.DATACRAZY_TOKEN = 'token-teste';
@@ -125,6 +127,38 @@ test('carga completa da Omie em partes, painel pela Omie e conferência com o CR
   assert.equal(por('777778'), undefined, 'cancelado que nunca foi ao CRM fica de fora');
   assert.ok(sit('Confere').length > 100);
   assert.equal(sit('Repetido no CRM').length, 0, 'negócios em Duplicado não contam');
+
+  // repasse de carteira na fonte Omie: grava o dono no painel e vale para todos os pedidos do cliente
+  {
+    const cli = linhas[0].cliente.toUpperCase();
+    const v0 = crm.vendedores[0], vOutro = crm.vendedores.find((v) => v.name !== linhas[0].vendedor) || crm.vendedores[1];
+    const ADM = { id: 0, email: 'admin', nome: 'Administrador', perfil: 'admin' };
+    await assert.rejects(previaOmie({ perfil: 'supervisor' }, cli), /Só administradores/);
+    const pv = await previaOmie(ADM, cli.toLowerCase());
+    assert.equal(pv.leads.length, 1);
+    const nPed = pv.leads[0].negocios;
+    assert.ok(nPed >= d.negocios.filter((x) => x.cliente === cli).length && nPed > 0);
+    const para = pv.vendedores.find((v) => v.nome === vOutro.name);
+    const r = await repassarOmie(ADM, { cliente: cli, vendedor_id: para.id, motivo: 'teste' });
+    assert.equal(r.situacao, 'ok');
+    assert.equal(r.negocios_ok + r.ja_estavam, nPed);
+    const d2 = await montarDadosOmie();
+    assert.ok(d2.negocios.filter((x) => x.cliente === cli).every((x) => x.vendedor === vOutro.name), 'todos os pedidos do cliente vão para o novo vendedor');
+    assert.equal(d2.negocios.filter((x) => x.cliente !== cli && x.vendedor !== (d.negocios.find((y) => y.pedido === x.pedido) || {}).vendedor).length, 0, 'outros clientes não mudam');
+    // login do novo vendedor passa a ver o cliente; a sincronização da Omie não desfaz
+    const vOutroId = crm.vendedores.find((v) => v.name === vOutro.name).id;
+    assert.ok((await montarDadosOmie({ perfil: 'vendedor', vendedor_id: vOutroId })).negocios.some((x) => x.cliente === cli));
+    assert.equal((await sincronizarOmie('incremental', { agora: new Date('2026-11-13T09:00:00Z') })).ok, true);
+    assert.ok((await montarDadosOmie()).negocios.filter((x) => x.cliente === cli).every((x) => x.vendedor === vOutro.name));
+    const [h] = await historico(ADM);
+    assert.equal(h.fonte, 'omie'); assert.equal(h.para_vendedor, vOutro.name); assert.equal(h.motivo, 'teste');
+    // repassar de volta para o vendedor original
+    const orig = pv.vendedores.find((v) => v.nome === linhas[0].vendedor);
+    await repassarOmie(ADM, { cliente: cli, vendedor_id: orig.id });
+    assert.ok((await montarDadosOmie()).negocios.filter((x) => x.cliente === cli).every((x) => x.vendedor === linhas[0].vendedor));
+    await q('DELETE FROM omie_carteira');
+    assert.ok(v0);
+  }
 
   // vendedor só vê os pedidos dele (ligado pelo e-mail)
   const dv = await montarDadosOmie({ perfil: 'vendedor', vendedor_id: 'v0' });
