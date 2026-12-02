@@ -134,7 +134,9 @@ test('carga completa da Omie em partes, painel pela Omie e conferência com o CR
     const v0 = crm.vendedores[0], vOutro = crm.vendedores.find((v) => v.name !== linhas[0].vendedor) || crm.vendedores[1];
     const ADM = { id: 0, email: 'admin', nome: 'Administrador', perfil: 'admin' };
     await assert.rejects(previaOmie({ perfil: 'supervisor' }, cli), /Só administradores/);
+    await q("INSERT INTO omie_vendedores (codigo, nome, email) VALUES (4999, 'Enviado via API', null)");
     const pv = await previaOmie(ADM, cli.toLowerCase());
+    assert.ok(!pv.vendedores.some((v) => v.nome === 'Enviado via API'), 'usuário técnico da Omie não aparece como destino');
     assert.equal(pv.leads.length, 1);
     const nPed = pv.leads[0].negocios;
     assert.ok(nPed >= d.negocios.filter((x) => x.cliente === cli).length && nPed > 0);
