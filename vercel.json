@@ -4,6 +4,10 @@
     {
       "path": "/api/sync?tipo=completa",
       "schedule": "30 8 * * *"
+    },
+    {
+      "path": "/api/sync?tipo=incremental&fonte=omie",
+      "schedule": "45 8 * * *"
     }
   ],
   "functions": {
@@ -15,6 +19,9 @@
     },
     "api/repasse.js": {
       "maxDuration": 300
+    },
+    "api/conferencia.js": {
+      "maxDuration": 30
     }
   }
 }

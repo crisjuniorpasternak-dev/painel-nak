@@ -1,15 +1,16 @@
-// Teste visual do repasse de carteira: node test/render_repasse.cjs <largura> <pasta>
+// Teste visual do repasse de carteira: node test/render_repasse.cjs <largura> <pasta> [crm|omie]
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const pub = path.join(__dirname, '..', 'public');
 const dados = JSON.parse(fs.readFileSync(path.join(__dirname, 'saida_dados.json')));
 let perfil = 'admin';
+const fonte = process.argv[4] || 'crm';
 const historico = [];
 const vendedores = [...new Set(dados.negocios.map((n) => n.vendedor))].map((n, i) => ({ id: 'v' + i, nome: n, negocios: 10 }));
 const srv = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
   const js = (o, s = 200) => { res.statusCode = s; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(o)); };
-  if (u.pathname === '/api/dados') return js({ ...dados, usuario: { id: 1, nome: 'Cristiano', email: 'c@nak.test', perfil } });
+  if (u.pathname === '/api/dados') return js({ ...dados, fonte, fontes: { crm: true, omie: fonte === 'omie' }, usuario: { id: 1, nome: 'Cristiano', email: 'c@nak.test', perfil } });
   if (u.pathname === '/api/usuarios') return js({ usuarios: [], vendedores, perfis: ['admin', 'supervisor', 'vendedor'] });
   if (u.pathname === '/api/repasse') {
     if (req.method === 'GET' && u.searchParams.get('cliente')) {
@@ -17,7 +18,8 @@ const srv = http.createServer((req, res) => {
       const negs = dados.negocios.filter((n) => n.cliente === c);
       const pv = new Map();
       for (const n of negs) { const o = pv.get(n.vendedor) || { lead_id: 'l1', vendedor: n.vendedor, negocios: 0, faturado: 0 }; o.negocios++; if (n.etapa === 'Faturado') o.faturado += n.valor; pv.set(n.vendedor, o); }
-      return js({ cliente: c, leads: [{ id: 'l1', nome: c, documento: '12.345.678/0001-90', cidade: 'Joinville', uf: 'SC', telefone: '47 99999-0000', negocios: negs.length - 1 }, { id: 'l2', nome: c, documento: null, cidade: null, telefone: '47 98888-1111', negocios: 1 }],
+      if (u.searchParams.get('fonte') !== fonte) return js({ erro: 'fonte errada' }, 400);
+      return js({ fonte, cliente: c, leads: [{ id: 'l1', nome: c, documento: '12.345.678/0001-90', cidade: 'Joinville', uf: 'SC', telefone: '47 99999-0000', negocios: negs.length - 1 }, { id: 'l2', nome: c, documento: null, cidade: null, telefone: '47 98888-1111', negocios: 1 }],
         por_vendedor: [...pv.values(), { lead_id: 'l2', vendedor: 'Vendedor WhatsApp', negocios: 1, faturado: 0 }], vendedores });
     }
     if (req.method === 'GET') return js({ repasses: historico });
@@ -25,7 +27,7 @@ const srv = http.createServer((req, res) => {
       const o = JSON.parse(b);
       const r = { situacao: 'parcial', cliente: o.cliente, para: vendedores.find((v) => v.id === o.vendedor_id).nome, negocios_ok: 11, negocios_erro: 1, ja_estavam: 2, leads_ok: 2, leads_erro: 0,
         erros: [{ negocio_id: 'x', codigo: 51234, erro: 'DataCrazy 400 em PATCH /api/v1/businesses/x: erro simulado' }] };
-      historico.unshift({ em: new Date().toISOString(), situacao: r.situacao, cliente: o.cliente, para_vendedor: r.para, de_vendedores: [{ vendedor: 'Vendedor A' }], negocios_ok: 11, negocios_erro: 1, por_nome: 'Cristiano', motivo: o.motivo, erros: r.erros });
+      historico.unshift({ fonte: o.fonte, em: new Date().toISOString(), situacao: r.situacao, cliente: o.cliente, para_vendedor: r.para, de_vendedores: [{ vendedor: 'Vendedor A' }], negocios_ok: 11, negocios_erro: 1, por_nome: 'Cristiano', motivo: o.motivo, erros: r.erros });
       setTimeout(() => js(r), 300);
     });
     return;
