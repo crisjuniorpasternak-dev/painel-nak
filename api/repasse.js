@@ -8,7 +8,8 @@ import { previa, repassar, historico } from '../lib/repasse.js';
 import { previaOmie, repassarOmie } from '../lib/repasse_omie.js';
 import { omieConfigurada } from '../lib/omie.js';
 
-const ehOmie = (pedida) => (pedida || process.env.PAINEL_FONTE || 'crm') === 'omie' && omieConfigurada();
+// Com PAINEL_FONTE=omie o painel é só da Omie: o repasse nunca escreve no CRM, mesmo se pedirem fonte=crm.
+const ehOmie = (pedida) => omieConfigurada() && (process.env.PAINEL_FONTE === 'omie' || pedida === 'omie');
 
 export const GET = protegida(async (u, request) => {
   const sp = new URL(request.url).searchParams;
