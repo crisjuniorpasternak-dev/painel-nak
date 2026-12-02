@@ -4,6 +4,7 @@ import { bancoEmMemoria } from './simulado.js';
 import { aplicarSchema } from '../lib/schema.js';
 import { sincronizarOmie } from '../lib/sync_omie.js';
 import { q } from '../lib/db.js';
+import { montarDadosOmie } from '../lib/dados_omie.js';
 
 process.env.OMIE_APP_KEY = 'chave-teste';
 process.env.OMIE_APP_SECRET = 'segredo-teste';
@@ -77,4 +78,18 @@ test('incremental pega pedido faturado ou cancelado mesmo sem mudar a data de al
   chamadas.length = 0;
   assert.equal((await sincronizarOmie('incremental', { agora: new Date('2026-12-03T10:00:00Z') })).ok, true);
   assert.equal(chamadas.find((c) => c.data_faturamento_de).data_faturamento_de, '30/11/2026');
+});
+
+test('pedido encerrado na Omie (sem faturar) não conta como em aberto', async () => {
+  await bancoEmMemoria();
+  await aplicarSchema();
+  process.env.SINCRONIZAR_DESDE = '2024-01-01T00:00:00Z';
+  const enc = pedido(10, '10'); enc.cabecalho.encerrado = 'S';
+  const fat = pedido(11, '60', { faturado: 'S', dFat: '06/11/2026' }); fat.cabecalho.encerrado = 'S';
+  const dados = { vend: [], cli: [{ codigo_cliente_omie: 7000, razao_social: 'Cliente Teste' }], pedidos: [enc, fat, pedido(12, '20')] };
+  globalThis.fetch = omieFetch(dados, []);
+  assert.equal((await sincronizarOmie('completa', { agora: new Date('2026-11-06T10:00:00Z') })).ok, true);
+  const d = await montarDadosOmie();
+  const por = Object.fromEntries(d.negocios.map((r) => [r.negocio, [r.etapa, r.status]]));
+  assert.deepEqual(por, { 10: ['Encerrado', 'lost'], 11: ['Faturado', 'won'], 12: ['Separação de Estoque', 'in_process'] });
 });

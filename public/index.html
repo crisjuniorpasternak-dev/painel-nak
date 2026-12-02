@@ -688,8 +688,8 @@ html, body { margin: 0; background: #f4f4f5; }
   <section class="nk-pagina" id="conferencia" role="tabpanel" aria-labelledby="aba-conferencia" hidden>
     <div class="nk-card" id="card-sinc">
       <div class="nk-card-cab">
-        <div><h3>Sincronização</h3><p class="nk-card-sub">O painel lê o CRM e a Omie sozinho (completa de madrugada, incremental de hora em hora). Use o botão para atualizar agora.</p></div>
-        <button type="button" class="nk-bt" id="sinc-agora" hidden>Sincronizar agora</button>
+        <div><h3>Sincronização</h3><p class="nk-card-sub" id="sinc-sub">O painel lê o CRM e a Omie sozinho (completa de madrugada, incremental de hora em hora). Use o botão para atualizar agora.</p></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="nk-bt" id="sinc-tudo" hidden title="Relê todos os pedidos da Omie do zero e apaga do painel o que não existe mais lá">Recarregar tudo da Omie</button><button type="button" class="nk-bt" id="sinc-agora" hidden>Sincronizar agora</button></div>
       </div>
       <p class="nk-msg" id="sinc-msg" role="status"></p>
       <div class="nk-tab-wrap" style="max-height:260px">
@@ -2394,10 +2394,19 @@ window.NK = (function () {
     const neg = dash.data('negocios');
     $('aviso-vazio').hidden = !(neg.status === 'ok' && !neg.data.length);
     $('sinc-agora').hidden = !(eu && eu.perfil === 'admin');
+    $('sinc-tudo').hidden = !(eu && eu.perfil === 'admin' && temOmie);
     document.querySelectorAll('[data-fonte-txt]').forEach((n) => { n.hidden = !temOmie; });
     const gestor = eu && (eu.perfil === 'admin' || eu.perfil === 'supervisor');
     $('aba-conferencia').hidden = !(temOmie && gestor);
+    // Só ERP: a tela vira só "Sincronização" da Omie, sem comparação com o CRM.
+    const so = soErp();
+    document.querySelectorAll('#conferencia > :not(#card-sinc)').forEach((n) => { n.hidden = so; });
+    $('aba-conferencia').querySelector('span').textContent = so ? 'Sincronização' : 'Conferência';
+    $('aba-conferencia').title = so ? 'Sincronização com a Omie' : 'Conferência CRM × Omie';
+    $('sinc-sub').textContent = so ? 'O painel lê a Omie sozinho todo dia de madrugada. Use o botão para atualizar agora.'
+      : 'O painel lê o CRM e a Omie sozinho (completa de madrugada, incremental de hora em hora). Use o botão para atualizar agora.';
   };
+  const soErp = () => !!(meta && meta.fontes && meta.fontes.omie && !meta.fontes.crm);
   addEventListener('nk:usuario', (ev) => { eu = ev.detail; ajustaFonte(); });
   addEventListener('nk:fonte', (ev) => { meta = ev.detail; ajustaFonte(); if (location.hash === '#conferencia') carregaConf(); });
 
@@ -2448,8 +2457,8 @@ window.NK = (function () {
     ];
     for (const r of L) NK.linhaTabela(tb, r, cols);
   });
-  async function post(fonte) {
-    const r = await fetch('/api/sync', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fonte }) });
+  async function post(fonte, tipo) {
+    const r = await fetch('/api/sync', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fonte, tipo }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || j.ok === false) throw new Error((fonte === 'omie' ? 'Omie: ' : 'CRM: ') + (j.erro || 'erro ' + r.status));
     return j;
@@ -2458,19 +2467,40 @@ window.NK = (function () {
     const bt = $('sinc-agora'), m = $('sinc-msg');
     bt.disabled = true; m.className = 'nk-msg';
     try {
-      m.textContent = 'Lendo o CRM… (a primeira vez leva uns 3 minutos)';
-      const c = await post('crm');
+      const so = soErp();
+      let c = null;
+      if (!so) { m.textContent = 'Lendo o CRM… (a primeira vez leva uns 3 minutos)'; c = await post('crm'); }
       let o, parte = 0;
       do {
         parte++;
-        m.textContent = `CRM ok (${F.int(c.negocios)} negócios). Lendo a Omie… parte ${parte}` + (o ? ` (${F.int(o.pedidos)} pedidos nesta parte)` : '');
+        m.textContent = (c ? `CRM ok (${F.int(c.negocios)} negócios). ` : '') + `Lendo a Omie… parte ${parte}` + (o ? ` (${F.int(o.pedidos)} pedidos nesta parte)` : '');
         o = await post('omie');
       } while (o.parcial && parte < 30);
-      m.textContent = o.parcial ? 'A carga da Omie ainda não terminou; clique de novo para continuar.' : 'Pronto. CRM e Omie atualizados.';
+      m.textContent = o.parcial ? 'A carga da Omie ainda não terminou; clique de novo para continuar.' : so ? 'Pronto. Omie atualizada.' : 'Pronto. CRM e Omie atualizados.';
       m.className = 'nk-msg ' + (o.parcial ? '' : 'ok');
       dash.refresh();
     } catch (e) { m.textContent = e.message; m.className = 'nk-msg erro'; }
     finally { bt.disabled = false; carregaConf(true); }
+  });
+
+  // Releitura completa da Omie, em partes (cada parte até ~4 min); continua sozinha até terminar.
+  $('sinc-tudo').addEventListener('click', async () => {
+    const bt = $('sinc-tudo'), bt2 = $('sinc-agora'), m = $('sinc-msg');
+    bt.disabled = bt2.disabled = true; m.className = 'nk-msg';
+    try {
+      let o, parte = 0, total = 0;
+      do {
+        parte++;
+        m.textContent = `Relendo tudo da Omie… parte ${parte}` + (total ? ` (${F.int(total)} pedidos lidos até agora)` : '') + '. Pode levar alguns minutos; não feche a página.';
+        o = await post('omie', 'completa');
+        total += o.pedidos || 0;
+      } while (o.parcial && parte < 60);
+      m.textContent = o.parcial ? 'A releitura ainda não terminou; clique de novo para continuar de onde parou.'
+        : `Pronto. Omie relida do zero: ${F.int(total)} pedidos` + (o.removidos ? `, ${F.int(o.removidos)} removidos (não existem mais na Omie)` : '') + '.';
+      m.className = 'nk-msg ' + (o.parcial ? '' : 'ok');
+      dash.refresh();
+    } catch (e) { m.textContent = e.message; m.className = 'nk-msg erro'; }
+    finally { bt.disabled = bt2.disabled = false; carregaConf(true); }
   });
 
   const redesenha = () => ['t-sinc', 'conf-kpi', 'conf-sit', 'conf-cont', 't-conf', 't-conf-mes'].forEach((n) => dash.draw(n));

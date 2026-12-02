@@ -5,7 +5,7 @@
 import { aplicarSchema } from '../lib/schema.js';
 import { sincronizar } from '../lib/sync.js';
 import { sincronizarOmie } from '../lib/sync_omie.js';
-import { omieConfigurada } from '../lib/omie.js';
+import { omieConfigurada, soOmie } from '../lib/omie.js';
 import { protegida, json } from '../lib/resposta.js';
 import { q } from '../lib/db.js';
 
@@ -30,14 +30,16 @@ export async function GET(request) {
 // Botão "Sincronizar agora" do painel (só administrador). { fonte: 'crm' | 'omie' }.
 // Escolhe sozinho: completa quando a fonte ainda não tem dados (ou a carga completa da Omie está pela metade), senão incremental.
 export const POST = protegida(async (u, request) => {
-  const { fonte } = await request.json().catch(() => ({}));
+  const { fonte, tipo } = await request.json().catch(() => ({}));
   await aplicarSchema();
   if (fonte === 'omie') {
     if (!omieConfigurada()) return json({ ok: false, erro: 'A Omie não está configurada neste painel.' }, 400);
     const [{ n }] = await q('SELECT count(*)::int AS n FROM omie_pedidos');
-    const r = await sincronizarOmie(n ? 'incremental' : 'completa');
+    // tipo 'completa': "Recarregar tudo da Omie" — relê todos os pedidos (em partes; chame de novo enquanto vier parcial).
+    const r = await sincronizarOmie(n && tipo !== 'completa' ? 'incremental' : 'completa');
     return json(r, r.ok ? 200 : 500);
   }
+  if (soOmie()) return json({ ok: true, fonte: 'crm', ignorado: 'Painel só com dados da Omie' });
   const [{ n }] = await q('SELECT count(*)::int AS n FROM negocios');
   const r = await sincronizar(n ? 'incremental' : 'completa');
   return json(r, r.ok ? 200 : 500);
