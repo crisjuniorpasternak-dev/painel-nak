@@ -819,7 +819,7 @@ html, body { margin: 0; background: #f4f4f5; }
     <details>
       <summary>Como os números são calculados</summary>
       <ul>
-        <li data-fonte-txt="omie" hidden>Fonte Omie: pedidos de venda lidos direto da API da Omie (ERP), com itens, clientes e vendedores. Faturado = pedido faturado na Omie, na data do faturamento; em aberto = etapas 10 (orçamento/pedido), 20 (separar estoque) e 50 (faturar); cancelados e devolvidos contam como perdidos. Vendedor de acesso "vendedor" é ligado pelo e-mail do vendedor na Omie.</li>
+        <li data-fonte-txt="omie" hidden>Fonte Omie: pedidos de venda lidos direto da API da Omie (ERP), com itens, clientes e vendedores. Faturado = pedido faturado na Omie, na data do faturamento; em aberto = etapas 00 (orçamento, sem nota), 10 (pedido), 20 (separar estoque) e 50 (faturar); cancelados, devolvidos e encerrados sem nota contam como perdidos. O relatório "Pedido de Venda" da Omie soma orçamentos se a etapa estiver marcada no filtro Situação. Vendedor de acesso "vendedor" é ligado pelo e-mail do vendedor na Omie.</li>
         <li data-fonte-txt="omie" hidden>Conferência: o número do pedido na Omie é comparado com o nº do pedido gravado no negócio do CRM (externalId), sem a etapa Duplicado. "Etapa diferente" compara faturado, em aberto e perdido. "Valor diferente" é diferença acima de R$ 0,05. Pedidos da Omie anteriores ao primeiro negócio do CRM e pedidos cancelados que nunca foram ao CRM ficam de fora.</li>
         <li>Fonte CRM: funil [Vendas] [Omie] do CRM DataCrazy, lido pela API do CRM de hora em hora no horário comercial e por completo toda madrugada. A etapa Duplicado fica de fora.</li>
         <li>Produtos: itens de cada negócio faturado como estão no CRM.</li>
@@ -2401,6 +2401,7 @@ window.NK = (function () {
     // Só ERP: a tela vira só "Sincronização" da Omie, sem comparação com o CRM.
     const so = soErp();
     document.querySelectorAll('#conferencia > :not(#card-sinc)').forEach((n) => { n.hidden = so; });
+    if ($('card-ciclo-crm')) $('card-ciclo-crm').hidden = so; // funil do CRM não entra no painel só ERP
     $('aba-conferencia').querySelector('span').textContent = so ? 'Sincronização' : 'Conferência';
     $('aba-conferencia').title = so ? 'Sincronização com a Omie' : 'Conferência CRM × Omie';
     $('sinc-sub').textContent = so ? 'O painel lê a Omie sozinho todo dia de madrugada. Use o botão para atualizar agora.'
