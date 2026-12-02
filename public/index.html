@@ -2201,7 +2201,7 @@ window.NK = (function () {
   const ajustaFonte = () => {
     if (!meta) return;
     const temOmie = !!(meta.fontes && meta.fontes.omie), omie = meta.fonte === 'omie';
-    $('filtro-fonte').hidden = !temOmie;
+    $('filtro-fonte').hidden = !temOmie || !(meta.fontes && meta.fontes.crm);
     document.querySelectorAll('[data-fonte]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fonte === meta.fonte)));
     $('topo-sub').textContent = 'Desempenho de Vendas NAK';
     $('topo-atual').textContent = omie ? 'Sincroniza com a Omie todo dia às 5h45' : 'Sincroniza com o CRM de hora em hora';
