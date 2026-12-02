@@ -59,6 +59,21 @@ export function apiFalsa(crm, base = 'https://api.g1.datacrazy.io/api/v1') {
       return Response.json({ count: lista.length, data: lista.slice(skip, skip + take) });
     };
     let m;
+    if (opt?.method === 'PATCH') {
+      const corpo = JSON.parse(opt.body || '{}');
+      if (crm.falharPatch && crm.falharPatch(caminho)) return new Response('{"message":"erro simulado"}', { status: 400 });
+      if ((m = caminho.match(/^\/businesses\/([^/]+)$/))) {
+        const b = crm.negocios.find((x) => x.id === m[1]); if (!b) return new Response('{}', { status: 404 });
+        if ('attendantId' in corpo) b.attendantId = corpo.attendantId; return Response.json(b);
+      }
+      if ((m = caminho.match(/^\/leads\/([^/]+)$/))) {
+        const l = crm.leads.find((x) => x.id === m[1]); if (!l) return new Response('{}', { status: 404 });
+        if (corpo.attendant) { const v = crm.vendedores.find((x) => x.id === corpo.attendant.id); l.attendant = v ? { id: v.id, name: v.name } : null; }
+        return Response.json(l);
+      }
+      return new Response('{}', { status: 404 });
+    }
+    if ((m = caminho.match(/^\/leads\/([^/]+)\/businesses$/))) return pag(crm.negocios.filter((b) => b.leadId === m[1]));
     if (caminho === '/pipelines') return pag(crm.pipelines);
     if ((m = caminho.match(/^\/pipelines\/([^/]+)\/stages$/))) return Response.json({ count: crm.etapas[m[1]].length, data: crm.etapas[m[1]] });
     if (caminho === '/attendants/crm') return Response.json({ count: crm.vendedores.length, data: crm.vendedores });

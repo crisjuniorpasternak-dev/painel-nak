@@ -73,13 +73,16 @@ html, body { margin: 0; background: #f4f4f5; }
 
   async function carrega() {
     try {
-      const r = await fetch('/api/dados', { credentials: 'same-origin' });
+      for (const k of Object.keys(DS)) DS[k] = { status: 'loading', data: [] };
+      const fonte = new URLSearchParams(location.search).get('fonte');
+      const r = await fetch('/api/dados' + (fonte ? '?fonte=' + encodeURIComponent(fonte) : ''), { credentials: 'same-origin' });
       if (r.status === 401) { location.href = '/login.html'; return; }
       const j = await r.json();
       if (!r.ok) throw new Error(j.erro || r.status);
       for (const k of Object.keys(DS)) DS[k] = { status: 'ok', data: j[k] || [] };
-      meta = { atualizado_em: j.atualizado_em, usuario: j.usuario || null };
+      meta = { atualizado_em: j.atualizado_em, usuario: j.usuario || null, fonte: j.fonte || 'crm', fontes: j.fontes || { crm: true }, carga_incompleta: !!j.carga_incompleta };
       dispatchEvent(new CustomEvent('nk:usuario', { detail: meta.usuario }));
+      dispatchEvent(new CustomEvent('nk:fonte', { detail: meta }));
     } catch (e) {
       console.error('[painel] falha ao carregar', e);
       for (const k of Object.keys(DS)) DS[k] = { status: 'error', data: [], message: String(e) };
@@ -347,10 +350,34 @@ html, body { margin: 0; background: #f4f4f5; }
 .nk-msg { font-size: 13px; margin: 0; }
 .nk-msg.ok { color: var(--nk-ok); }
 .nk-msg.erro { color: #b91c1c; }
+.nk-rp-fundo { position: fixed; inset: 0; background: rgba(20,20,20,.5); z-index: 60; display: grid; place-items: center; padding: 16px; }
+.nk-rp { background: #fff; width: min(100%, 640px); max-height: calc(100vh - 32px); overflow-y: auto; border-radius: 12px; border-top: 4px solid var(--nk-laranja); box-shadow: 0 20px 50px rgba(0,0,0,.25); padding: 18px 20px 20px; display: grid; gap: 14px; }
+#rp-corpo { display: grid; gap: 14px; }
+.nk-rp h2 { margin: 0; font-size: 18px; color: var(--nk-preto); }
+.nk-rp h4 { margin: 0 0 6px; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--nk-texto-3); }
+.nk-rp-lista { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.nk-rp-lista li { display: flex; gap: 8px; justify-content: space-between; align-items: center; border: 1px solid var(--nk-linha); border-radius: 8px; padding: 7px 10px; }
+.nk-rp-lista label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; flex: 1; min-width: 0; }
+.nk-rp-lista input { width: 16px; height: 16px; accent-color: var(--nk-laranja); margin-top: 2px; flex: none; }
+.nk-rp-lista small { color: var(--nk-texto-3); display: block; }
+.nk-rp-lista .n { font-variant-numeric: tabular-nums; color: var(--nk-texto-2); white-space: nowrap; }
+.nk-rp-alerta { background: var(--nk-laranja-claro); border-radius: 8px; padding: 10px 12px; font-size: 12.5px; color: var(--nk-texto); line-height: 1.45; margin: 0; }
+.nk-rp-res { border: 1px solid var(--nk-linha); border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.5; }
+.nk-rp-res ul { margin: 6px 0 0; padding-left: 18px; color: #b91c1c; font-size: 12px; }
+.nk-det-meta .nk-bt-link { padding: 0; }
+#t-repasses td.txt { min-width: 0; }
 .nk-perfis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); margin: 0; padding: 0; list-style: none; }
 .nk-perfis li { border: 1px solid var(--nk-linha); border-radius: 10px; padding: 12px 14px; font-size: 13px; color: var(--nk-texto-2); display: grid; gap: 6px; align-content: start; }
 .nk-perfis li .nk-pill { justify-self: start; }
 .nk-aviso { background: var(--nk-laranja-claro); border: 1px solid #ffd9bf; color: var(--nk-texto); border-radius: 10px; padding: 12px 14px; font-size: 13px; margin: 0; }
+.nk-aviso-carga { margin: 14px clamp(14px, 2.4vw, 28px) 0; }
+.nk-kpi-sub { font-size: 12px; color: var(--nk-texto-2); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.nk-conf-sit { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.nk-conf-sit button { font: inherit; font-size: 12.5px; border: 1px solid var(--nk-linha); border-left: 4px solid var(--cor, var(--nk-c)); background: #fff; color: var(--nk-texto); border-radius: 8px; padding: 6px 10px; cursor: pointer; display: inline-flex; gap: 6px; align-items: baseline; }
+.nk-conf-sit button b { font-variant-numeric: tabular-nums; }
+.nk-conf-sit button[aria-pressed="true"] { background: var(--nk-laranja-claro); border-color: var(--nk-laranja); border-left-color: var(--cor, var(--nk-c)); }
+.nk-csit { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; color: #fff; background: var(--cor, var(--nk-c)); }
+.nk td.neg { color: #b91c1c; } .nk td.pos { color: var(--nk-ok); }
 .nk-conta dl { margin: 0 0 4px; display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; font-size: 13.5px; }
 .nk-conta dt { color: var(--nk-texto-3); }
 .nk-conta dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
@@ -370,6 +397,7 @@ html, body { margin: 0; background: #f4f4f5; }
       <button type="button" role="tab" id="aba-abc" data-pag="abc" aria-selected="false" title="Curva ABC"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15c3-7 6-9 13-10"/></svg><span>Curva ABC</span></button>
       <button type="button" role="tab" id="aba-produtos" data-pag="produtos" aria-selected="false" title="Produtos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span>Produtos</span></button>
       <button type="button" role="tab" id="aba-carteira" data-pag="carteira" aria-selected="false" title="Carteira de clientes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18"/></svg><span>Carteira de clientes</span></button>
+      <button type="button" role="tab" id="aba-conferencia" data-pag="conferencia" aria-selected="false" title="Conferência CRM × Omie" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h9"/></svg><span>Conferência</span></button>
       <button type="button" role="tab" id="aba-funil" data-pag="funil" aria-selected="false" title="Funil e orçamentos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></svg><span>Funil e orçamentos</span></button>
     </nav>
     <div class="nk-lat-secao">Conta</div>
@@ -390,17 +418,21 @@ html, body { margin: 0; background: #f4f4f5; }
     <button type="button" class="nk-menu" id="menu-botao" aria-label="Recolher ou abrir o menu" aria-controls="lateral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg></button>
     <div class="nk-tit">
       <h1>Painel Comercial</h1>
-      <p class="nk-sub">Desempenho de vendas da NAK a partir do CRM DataCrazy</p>
+      <p class="nk-sub" id="topo-sub">Desempenho de Vendas NAK</p>
     </div>
-    <div class="nk-atual">Sincroniza com o CRM de hora em hora</div>
+    <div class="nk-atual" id="topo-atual">Sincroniza com o CRM de hora em hora</div>
   </header>
 
   <div class="nk-filtros" id="filtros">
     <div class="nk-filtro"><label for="f-periodo">Período</label><select class="dash-select" id="f-periodo" data-draw="f-periodo" data-source="c_periodos"></select></div>
     <div class="nk-filtro" id="filtro-vendedor"><label for="f-vendedor">Vendedor</label><select class="dash-select" id="f-vendedor" data-draw="f-vendedor" data-source="c_vend"></select></div>
+    <div class="nk-filtro" id="filtro-fonte" hidden><label>Fonte dos dados</label><div class="nk-seg" role="group" aria-label="Fonte dos dados"><button type="button" data-fonte="omie" aria-pressed="false">Omie (ERP)</button><button type="button" data-fonte="crm" aria-pressed="false">CRM</button></div></div>
     <button type="button" class="nk-limpar" id="f-limpar">Limpar filtros</button>
     <div class="nk-intervalo" id="f-intervalo">De <b data-draw="intervalo-ini">—</b> a <b data-draw="intervalo-fim">—</b></div>
   </div>
+
+  <p class="nk-aviso nk-aviso-carga" id="aviso-vazio" hidden>Ainda não há dados desta fonte. Um administrador pode abrir Conferência e clicar em Sincronizar agora.</p>
+  <p class="nk-aviso nk-aviso-carga" id="aviso-carga" hidden>A primeira carga da Omie ainda está em andamento (ela é feita em partes). Os números da Omie podem estar incompletos até ela terminar.</p>
 
   <!-- ===================== VISÃO GERAL ===================== -->
   <section class="nk-pagina" id="geral" role="tabpanel" aria-labelledby="aba-geral">
@@ -652,6 +684,49 @@ html, body { margin: 0; background: #f4f4f5; }
     </div>
   </section>
 
+  <!-- ===================== CONFERÊNCIA CRM × OMIE ===================== -->
+  <section class="nk-pagina" id="conferencia" role="tabpanel" aria-labelledby="aba-conferencia" hidden>
+    <div class="nk-card" id="card-sinc">
+      <div class="nk-card-cab">
+        <div><h3>Sincronização</h3><p class="nk-card-sub" id="sinc-sub">O painel lê o CRM e a Omie sozinho (completa de madrugada, incremental de hora em hora). Use o botão para atualizar agora.</p></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="nk-bt" id="sinc-tudo" hidden title="Relê todos os pedidos da Omie do zero e apaga do painel o que não existe mais lá">Recarregar tudo da Omie</button><button type="button" class="nk-bt" id="sinc-agora" hidden>Sincronizar agora</button></div>
+      </div>
+      <p class="nk-msg" id="sinc-msg" role="status"></p>
+      <div class="nk-tab-wrap" style="max-height:260px">
+        <table id="t-sinc"><thead><tr><th class="txt">Fonte</th><th class="txt">Tipo</th><th>Início</th><th>Duração</th><th>Registros</th><th class="txt">Resultado</th></tr></thead><tbody data-draw="t-sinc"></tbody></table>
+      </div>
+    </div>
+    <div class="nk-kpis">
+      <div class="nk-kpi destaque"><div class="nk-kpi-rot">Faturado na Omie</div><div class="nk-kpi-val" data-draw="conf-kpi" data-k="omie">—</div><div class="nk-kpi-sub" data-draw="conf-kpi" data-k="omie_n"></div></div>
+      <div class="nk-kpi"><div class="nk-kpi-rot">Faturado no CRM</div><div class="nk-kpi-val" data-draw="conf-kpi" data-k="crm">—</div><div class="nk-kpi-sub" data-draw="conf-kpi" data-k="crm_n"></div></div>
+      <div class="nk-kpi"><div class="nk-kpi-rot">Diferença (CRM − Omie)</div><div class="nk-kpi-val" data-draw="conf-kpi" data-k="dif">—</div><div class="nk-kpi-sub" data-draw="conf-kpi" data-k="dif_pct"></div></div>
+      <div class="nk-kpi"><div class="nk-kpi-rot">Pedidos que conferem</div><div class="nk-kpi-val" data-draw="conf-kpi" data-k="ok">—</div><div class="nk-kpi-sub" data-draw="conf-kpi" data-k="ok_sub"></div></div>
+    </div>
+    <div class="nk-card">
+      <div class="nk-card-cab"><div><h3>Faturado por mês nas duas fontes</h3><p class="nk-card-sub">Pedidos faturados no período escolhido · data do faturamento na Omie</p></div></div>
+      <div class="nk-tab-wrap" style="max-height:340px">
+        <table id="t-conf-mes" data-ord="t-conf-mes" data-ord-draw="t-conf-mes">
+          <thead><tr><th class="txt">Mês</th><th>Omie</th><th>Pedidos Omie</th><th>CRM</th><th>Negócios CRM</th><th>Diferença</th><th>Diferença %</th></tr></thead>
+          <tbody data-draw="t-conf-mes"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="nk-card">
+      <div class="nk-card-cab"><div><h3>Pedido a pedido</h3><p class="nk-card-sub" id="conf-sub">Número do pedido na Omie comparado com o nº do pedido gravado no negócio do CRM</p></div><span class="nk-cont" data-draw="conf-cont">—</span></div>
+      <div class="nk-ferr">
+        <input type="search" id="conf-busca" placeholder="Buscar pedido ou cliente…" aria-label="Buscar pedido ou cliente na conferência">
+      </div>
+      <div class="nk-conf-sit" id="conf-sit" data-draw="conf-sit"></div>
+      <div class="nk-tab-wrap">
+        <table id="t-conf" data-ord="t-conf" data-ord-draw="t-conf">
+          <thead><tr><th class="txt">Situação</th><th>Pedido</th><th class="txt">Cliente</th><th>Data</th><th class="txt">Etapa na Omie</th><th class="txt">Etapa no CRM</th><th>Valor Omie</th><th>Valor CRM</th><th>Diferença</th><th class="txt esconde-estreito">Negócio no CRM</th><th class="txt esconde-estreito">Vendedor</th></tr></thead>
+          <tbody data-draw="t-conf"><tr><td colspan="11" class="txt">Carregando…</td></tr></tbody>
+        </table>
+      </div>
+      <button type="button" class="nk-mais" id="conf-mais" hidden>Mostrar mais</button>
+    </div>
+  </section>
+
   <!-- ===================== ACESSOS (administrador e supervisor) ===================== -->
   <section class="nk-pagina" id="acessos" role="tabpanel" aria-labelledby="aba-acessos" hidden>
     <div class="nk-card" id="card-acessos">
@@ -678,6 +753,15 @@ html, body { margin: 0; background: #f4f4f5; }
         <table id="t-acessos">
           <thead><tr><th class="txt">Nome</th><th class="txt">E-mail</th><th class="txt">Perfil</th><th class="txt">Vendedor no CRM</th><th class="txt">Situação</th><th>Último acesso</th><th></th></tr></thead>
           <tbody><tr><td colspan="7" class="txt">Carregando…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="nk-card" id="card-repasses" hidden>
+      <div class="nk-card-cab"><div><h3>Repasses de carteira</h3><p class="nk-card-sub">Clientes passados de um vendedor para outro pelo painel. Para repassar, abra o cliente (Carteira de clientes) e clique em "Repassar carteira".</p></div></div>
+      <div class="nk-tab-wrap" style="max-height:420px">
+        <table id="t-repasses">
+          <thead><tr><th class="txt">Quando</th><th class="txt">Cliente</th><th class="txt">De</th><th class="txt">Para</th><th>Negócios ou pedidos</th><th class="txt">Feito por</th><th class="txt">Motivo</th><th class="txt">Situação</th></tr></thead>
+          <tbody><tr><td colspan="8" class="txt">Carregando…</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -709,6 +793,18 @@ html, body { margin: 0; background: #f4f4f5; }
     </div>
   </section>
 
+  <div class="nk-rp-fundo" id="repasse" hidden>
+    <form class="nk-rp" role="dialog" aria-modal="true" aria-labelledby="rp-titulo" id="rp-form" novalidate>
+      <div><div class="nk-det-tipo">Repassar carteira</div><h2 id="rp-titulo">—</h2></div>
+      <div id="rp-corpo"><p class="nk-cont">Carregando…</p></div>
+      <div class="nk-acoes" id="rp-acoes">
+        <button type="submit" class="nk-bt" id="rp-ok" disabled>Repassar</button>
+        <button type="button" class="nk-bt-sec" id="rp-cancelar">Cancelar</button>
+        <p class="nk-msg" id="rp-msg" role="status"></p>
+      </div>
+    </form>
+  </div>
+
   <div class="nk-det-fundo" id="detalhe" hidden>
     <aside class="nk-det" role="dialog" aria-modal="true" aria-labelledby="det-titulo">
       <div class="nk-det-topo">
@@ -723,7 +819,9 @@ html, body { margin: 0; background: #f4f4f5; }
     <details>
       <summary>Como os números são calculados</summary>
       <ul>
-        <li>Fonte: funil [Vendas] [Omie] do CRM DataCrazy, lido pela API do CRM de hora em hora no horário comercial e por completo toda madrugada. A etapa Duplicado fica de fora.</li>
+        <li data-fonte-txt="omie" hidden>Fonte Omie: pedidos de venda lidos direto da API da Omie (ERP), com itens, clientes e vendedores. Faturado = pedido faturado na Omie, na data do faturamento; em aberto = etapas 00 (orçamento, sem nota), 10 (pedido), 20 (separar estoque) e 50 (faturar); cancelados, devolvidos e encerrados sem nota contam como perdidos. O relatório "Pedido de Venda" da Omie soma orçamentos se a etapa estiver marcada no filtro Situação. Vendedor de acesso "vendedor" é ligado pelo e-mail do vendedor na Omie.</li>
+        <li data-fonte-txt="omie" hidden>Conferência: o número do pedido na Omie é comparado com o nº do pedido gravado no negócio do CRM (externalId), sem a etapa Duplicado. "Etapa diferente" compara faturado, em aberto e perdido. "Valor diferente" é diferença acima de R$ 0,05. Pedidos da Omie anteriores ao primeiro negócio do CRM e pedidos cancelados que nunca foram ao CRM ficam de fora.</li>
+        <li>Fonte CRM: funil [Vendas] [Omie] do CRM DataCrazy, lido pela API do CRM de hora em hora no horário comercial e por completo toda madrugada. A etapa Duplicado fica de fora.</li>
         <li>Produtos: itens de cada negócio faturado como estão no CRM.</li>
         <li>A data de cada negócio é a da última mudança de etapa (o CRM não informa a data de criação). Para pedidos faturados, é o dia do faturamento.</li>
         <li>Faturado: etapa Faturado. Em aberto: Orçamento Gerado, Separação de Estoque e Aguardando Faturamento. Taxa de fechamento: faturados ÷ (faturados + em aberto).</li>
@@ -1853,6 +1951,10 @@ window.NK = (function () {
       if (cart.abc) m.append(NK.pill(cart.abc));
       if (cart.situacao) m.append(NK.sit(cart.situacao));
       if (cart.vendedor) m.append(el('span', null, 'Vendedor: ' + cart.vendedor));
+      if (NK.abrirRepasse && (dash.meta().usuario || {}).perfil === 'admin') {
+        const b = el('button', 'nk-bt-link', '⇄ Repassar carteira'); b.type = 'button'; b.id = 'det-repassar';
+        b.addEventListener('click', () => NK.abrirRepasse(d.chave)); m.append(b);
+      }
       if (info.documento) m.append(el('span', null, 'CNPJ/CPF ' + info.documento));
       if (info.cidade) m.append(el('span', null, info.cidade + (info.uf ? '/' + info.uf : '')));
       if (info.telefone) m.append(el('span', null, info.telefone));
@@ -2128,6 +2230,387 @@ window.NK = (function () {
       msg('ct-msg', 'Senha trocada.', 'ok');
     } catch (e) { msg('ct-msg', e.message, 'erro'); }
   });
+})();
+</script>
+<script>
+// ===================== REPASSE DE CARTEIRA (administrador) =====================
+// Fonte CRM: troca o responsável de todos os negócios do cliente no CRM DataCrazy (inclusive os faturados) e, se marcado, o do lead.
+// Fonte Omie: grava no painel o novo dono do cliente; todos os pedidos dele (antigos e novos) passam a contar para esse vendedor.
+(function () {
+  const NK = window.NK, F = NK.f;
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; };
+  const quando = (s) => { if (!s) return '—'; const d = new Date(s); return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+  const SIT = { ok: ['Concluído', 'p-vendedor'], parcial: ['Parcial', 'p-supervisor'], erro: ['Erro', 'p-admin'], andamento: ['Em andamento', 'p-off'] };
+  const caixa = $('repasse');
+  let prev = null, rodando = false, feito = false;
+  const omie = () => prev && prev.fonte === 'omie';
+  const un = (n) => (omie() ? (n === 1 ? 'pedido' : 'pedidos') : (n === 1 ? 'negócio' : 'negócios'));
+
+  async function api(url, metodo = 'GET', corpo) {
+    const r = await fetch(url, { method: metodo, credentials: 'same-origin', headers: corpo ? { 'Content-Type': 'application/json' } : {}, body: corpo ? JSON.stringify(corpo) : undefined });
+    if (r.status === 401) { location.href = '/login.html'; throw new Error('Sessão encerrada.'); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.erro || 'Erro ' + r.status);
+    return j;
+  }
+  const msg = (texto, tipo) => { const m = $('rp-msg'); m.textContent = texto || ''; m.className = 'nk-msg' + (tipo ? ' ' + tipo : ''); };
+
+  function fechar() {
+    if (rodando) return;
+    caixa.hidden = true; prev = null;
+    if (feito) { feito = false; dash.refresh(); }
+  }
+  $('rp-cancelar').addEventListener('click', fechar);
+  caixa.addEventListener('click', (e) => { if (e.target === caixa) fechar(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !caixa.hidden) { e.stopImmediatePropagation(); fechar(); } }, true);
+
+  NK.abrirRepasse = async (cliente) => {
+    prev = null; feito = false;
+    $('rp-titulo').textContent = cliente;
+    $('rp-corpo').replaceChildren(el('p', { className: 'nk-cont', textContent: 'Carregando…' }));
+    $('rp-ok').disabled = true; $('rp-ok').hidden = false; $('rp-cancelar').textContent = 'Cancelar'; msg();
+    caixa.hidden = false;
+    const fonte = (dash.meta() || {}).fonte || 'crm';
+    try { prev = await api('/api/repasse?fonte=' + fonte + '&cliente=' + encodeURIComponent(cliente)); if (!prev.fonte) prev.fonte = 'crm'; desenha(); }
+    catch (e) { $('rp-corpo').replaceChildren(el('p', { className: 'nk-msg erro', textContent: e.message })); }
+  };
+
+  function leadsMarcados() { return [...document.querySelectorAll('#rp-leads input:checked')].map((i) => i.value); }
+
+  function resumoAtual() {
+    const ids = leadsMarcados(), m = new Map();
+    for (const r of prev.por_vendedor) {
+      if (!ids.includes(r.lead_id)) continue;
+      const o = m.get(r.vendedor) || { vendedor: r.vendedor, negocios: 0, faturado: 0 };
+      o.negocios += r.negocios; o.faturado += r.faturado; m.set(r.vendedor, o);
+    }
+    const lista = [...m.values()].sort((a, b) => b.faturado - a.faturado || b.negocios - a.negocios);
+    $('rp-hoje').replaceChildren(...(lista.length ? lista.map((v) => el('li', {}, el('span', { textContent: v.vendedor }),
+      el('span', { className: 'n', textContent: `${F.int(v.negocios)} ${un(v.negocios)} · ${F.brl(v.faturado)} faturado` })))
+      : [el('li', {}, el('span', { textContent: omie() ? 'Nenhum cadastro marcado.' : 'Nenhum lead marcado.' }))]));
+    const tn = lista.reduce((t, v) => t + v.negocios, 0), tf = lista.reduce((t, v) => t + v.faturado, 0);
+    $('rp-ok').textContent = tn ? `Repassar ${F.int(tn)} ${un(tn)} (${F.brl(tf)} faturado)` : 'Repassar';
+    $('rp-ok').disabled = !ids.length || !$('rp-vend').value;
+  }
+
+  function desenha() {
+    const multi = prev.leads.length > 1;
+    const leads = el('ul', { className: 'nk-rp-lista', id: 'rp-leads' }, ...prev.leads.map((l) => {
+      const cb = el('input', { type: 'checkbox', value: l.id, checked: true });
+      cb.addEventListener('change', resumoAtual);
+      const info = [l.documento ? 'CNPJ/CPF ' + l.documento : 'sem CNPJ/CPF', l.cidade ? l.cidade + (l.uf ? '/' + l.uf : '') : '', l.telefone || ''].filter(Boolean).join(' · ');
+      return el('li', {}, el('label', {}, cb, el('span', {}, el('b', { textContent: l.nome || l.empresa || (omie() ? 'Cliente sem nome' : 'Lead sem nome') }), el('small', { textContent: info }))),
+        el('span', { className: 'n', textContent: F.int(l.negocios) + ' ' + un(l.negocios) }));
+    }));
+    const sel = el('select', { id: 'rp-vend', required: true }, new Option('Escolha o vendedor…', ''), ...prev.vendedores.map((v) => new Option(v.nome, v.id)));
+    sel.addEventListener('change', resumoAtual);
+    $('rp-corpo').replaceChildren(
+      el('div', {}, el('h4', { textContent: omie() ? 'Hoje no painel (vendedor de cada pedido)' : 'Hoje no CRM' }), el('ul', { className: 'nk-rp-lista', id: 'rp-hoje' })),
+      el('div', {}, el('h4', { textContent: multi ? `${omie() ? 'Cadastros na Omie' : 'Leads'} com este nome (${prev.leads.length}) · desmarque os que não são deste cliente` : (omie() ? 'Cadastro na Omie' : 'Lead no CRM') }), leads),
+      el('div', { className: 'nk-form' },
+        el('div', { className: 'nk-campo' }, el('label', { htmlFor: 'rp-vend', textContent: 'Passar para' }), sel),
+        el('div', { className: 'nk-campo' }, el('label', { htmlFor: 'rp-motivo', textContent: 'Motivo (opcional)' }), el('input', { id: 'rp-motivo', maxLength: 500, autocomplete: 'off', placeholder: 'Ex.: vendedor saiu da empresa' })),
+        el('div', { className: 'nk-campo check', style: 'grid-column:1/-1', hidden: omie() }, el('label', {}, el('input', { type: 'checkbox', id: 'rp-lead', checked: !omie() }), 'Trocar também o responsável do lead (contato) no CRM'))),
+      el('p', { className: 'nk-rp-alerta', textContent: omie()
+        ? 'Todos os pedidos deste cliente na Omie, inclusive os já faturados e os que vierem depois, passam a contar para o novo vendedor no painel '
+          + '(e ele passa a ver o cliente no login dele). A Omie não é alterada. O repasse fica registrado em Acessos e pode ser desfeito repassando de volta.'
+        : 'Todos os negócios dos leads marcados, inclusive os já faturados, passam para o novo vendedor no CRM DataCrazy. '
+          + 'O faturamento antigo do cliente passa a contar para ele no painel. Nada é apagado e o repasse fica registrado em Acessos.' }),
+    );
+    resumoAtual();
+  }
+
+  $('rp-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (!prev || rodando) return;
+    const corpo = { fonte: prev.fonte, cliente: prev.cliente, vendedor_id: $('rp-vend').value, lead_ids: leadsMarcados(), trocar_lead: $('rp-lead').checked, motivo: $('rp-motivo').value };
+    if (!corpo.vendedor_id || !corpo.lead_ids.length) return msg('Escolha o vendedor e pelo menos um lead.', 'erro');
+    rodando = true; $('rp-ok').disabled = true; $('rp-cancelar').disabled = true;
+    msg(omie() ? 'Gravando o repasse…' : 'Repassando no CRM… pode levar até alguns minutos em clientes com muitos negócios.');
+    try {
+      const r = await api('/api/repasse', 'POST', corpo);
+      feito = r.negocios_ok > 0 || r.leads_ok > 0;
+      const linhas = [`${F.int(r.negocios_ok)} ${un(r.negocios_ok)} passados para ${r.para}`];
+      if (r.ja_estavam) linhas.push(`${F.int(r.ja_estavam)} já eram dele`);
+      if (corpo.trocar_lead) linhas.push(`responsável do lead trocado em ${r.leads_ok} de ${r.leads_ok + r.leads_erro}`);
+      const res = el('div', { className: 'nk-rp-res' }, el('b', { textContent: r.situacao === 'ok' ? 'Repasse concluído. ' : r.situacao === 'parcial' ? 'Repasse feito em parte. ' : 'O repasse não foi feito. ' }),
+        document.createTextNode(linhas.join(' · ') + '.'));
+      if (r.erros.length) res.append(el('ul', {}, ...r.erros.slice(0, 6).map((e) => el('li', { textContent: (e.codigo ? `Negócio ${e.codigo}: ` : '') + e.erro }))));
+      $('rp-corpo').replaceChildren(res);
+      $('rp-ok').hidden = true; $('rp-cancelar').textContent = 'Fechar';
+      msg(r.situacao === 'ok' ? 'O painel já mostra o novo vendedor.' : 'Pode repetir o repasse: o que já foi movido é pulado.', r.situacao === 'ok' ? 'ok' : 'erro');
+    } catch (e) { msg(e.message, 'erro'); $('rp-ok').disabled = false; }
+    finally { rodando = false; $('rp-cancelar').disabled = false; }
+  });
+
+  // ---- histórico em Acessos (só administrador)
+  let eu = null;
+  async function historico() {
+    const corpo = $('t-repasses').tBodies[0];
+    try {
+      const { repasses } = await api('/api/repasse');
+      if (!repasses.length) { corpo.replaceChildren(el('tr', {}, el('td', { className: 'txt', colSpan: 8, textContent: 'Nenhum repasse feito ainda.' }))); return; }
+      corpo.replaceChildren(...repasses.map((r) => {
+        const [rot, cls] = SIT[r.situacao] || [r.situacao, 'p-off'];
+        const sit = el('td', { className: 'txt' }, el('span', { className: 'nk-pill ' + cls, textContent: rot }));
+        if (r.erros && r.erros.length) sit.title = r.erros.map((e) => e.erro).join('\n');
+        return el('tr', {},
+          el('td', { className: 'txt', textContent: quando(r.em) }),
+          el('td', { className: 'txt' }, el('b', { textContent: r.cliente }), r.fonte === 'omie' ? ' · Omie' : ' · CRM'),
+          el('td', { className: 'txt', textContent: (r.de_vendedores || []).map((v) => v.vendedor).join(', ') || '—' }),
+          el('td', { className: 'txt', textContent: r.para_vendedor || '—' }),
+          el('td', { textContent: F.int(r.negocios_ok) + (r.negocios_erro ? ` (+${r.negocios_erro} com erro)` : '') }),
+          el('td', { className: 'txt', textContent: r.por_nome || r.por_email }),
+          el('td', { className: 'txt', textContent: r.motivo || '—' }),
+          sit);
+      }));
+    } catch (e) { corpo.replaceChildren(el('tr', {}, el('td', { className: 'txt', colSpan: 8, textContent: 'Não foi possível carregar: ' + e.message }))); }
+  }
+  addEventListener('nk:usuario', (ev) => {
+    eu = ev.detail;
+    $('card-repasses').hidden = !(eu && eu.perfil === 'admin');
+    if (eu && eu.perfil === 'admin' && !$('acessos').hidden) historico();
+    if (NK.det && NK.det.tipo === 'cliente') dash.draw('det-topo');
+  });
+  addEventListener('nk:pagina', (ev) => { if (ev.detail === 'acessos' && eu && eu.perfil === 'admin') historico(); });
+})();
+</script>
+
+<script>
+// ===================== FONTE DOS DADOS (CRM ou Omie) E CONFERÊNCIA CRM × OMIE =====================
+(function () {
+  const NK = window.NK, F = NK.f, $ = (id) => document.getElementById(id);
+  let eu = null, meta = null;
+
+  const ajustaFonte = () => {
+    if (!meta) return;
+    const temOmie = !!(meta.fontes && meta.fontes.omie), omie = meta.fonte === 'omie';
+    $('filtro-fonte').hidden = !temOmie || !(meta.fontes && meta.fontes.crm);
+    document.querySelectorAll('[data-fonte]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fonte === meta.fonte)));
+    $('topo-sub').textContent = 'Desempenho de Vendas NAK';
+    $('topo-atual').textContent = omie ? 'Sincroniza com a Omie todo dia às 5h45' : 'Sincroniza com o CRM de hora em hora';
+    $('aviso-carga').hidden = !(omie && meta.carga_incompleta);
+    const neg = dash.data('negocios');
+    $('aviso-vazio').hidden = !(neg.status === 'ok' && !neg.data.length);
+    $('sinc-agora').hidden = !(eu && eu.perfil === 'admin');
+    $('sinc-tudo').hidden = !(eu && eu.perfil === 'admin' && temOmie);
+    document.querySelectorAll('[data-fonte-txt]').forEach((n) => { n.hidden = !temOmie; });
+    const gestor = eu && (eu.perfil === 'admin' || eu.perfil === 'supervisor');
+    $('aba-conferencia').hidden = !(temOmie && gestor);
+    // Só ERP: a tela vira só "Sincronização" da Omie, sem comparação com o CRM.
+    const so = soErp();
+    document.querySelectorAll('#conferencia > :not(#card-sinc)').forEach((n) => { n.hidden = so; });
+    if ($('card-ciclo-crm')) $('card-ciclo-crm').hidden = so; // funil do CRM não entra no painel só ERP
+    $('aba-conferencia').querySelector('span').textContent = so ? 'Sincronização' : 'Conferência';
+    $('aba-conferencia').title = so ? 'Sincronização com a Omie' : 'Conferência CRM × Omie';
+    $('sinc-sub').textContent = so ? 'O painel lê a Omie sozinho todo dia de madrugada. Use o botão para atualizar agora.'
+      : 'O painel lê o CRM e a Omie sozinho (completa de madrugada, incremental de hora em hora). Use o botão para atualizar agora.';
+  };
+  const soErp = () => !!(meta && meta.fontes && meta.fontes.omie && !meta.fontes.crm);
+  addEventListener('nk:usuario', (ev) => { eu = ev.detail; ajustaFonte(); });
+  addEventListener('nk:fonte', (ev) => { meta = ev.detail; ajustaFonte(); if (location.hash === '#conferencia') carregaConf(); });
+
+  document.querySelectorAll('[data-fonte]').forEach((b) => b.addEventListener('click', () => {
+    if (meta && b.dataset.fonte === meta.fonte) return;
+    const u = new URL(location.href);
+    u.searchParams.set('fonte', b.dataset.fonte);
+    history.replaceState(null, '', u);
+    document.querySelectorAll('[data-fonte]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    dash.setParams({ vendedor: 'Todos' }); // os nomes dos vendedores mudam entre as fontes
+    dash.refresh();
+  }));
+
+  // ---- conferência
+  const COR = { 'Confere': 'var(--nk-ok)', 'Valor diferente': 'var(--nk-atencao)', 'Etapa diferente': 'var(--nk-risco)', 'Só na Omie': 'var(--nk-critico)',
+    'Só no CRM': '#7c3aed', 'Repetido no CRM': 'var(--nk-inativo)', 'CRM sem nº do pedido': 'var(--nk-sem)' };
+  const ORDEM = Object.keys(COR);
+  let conf = { status: 'idle', data: null }, fsit = '', lim = 100, q = '';
+  NK.ord['t-conf'] = { i: 0, dir: 'desc' }; // problemas primeiro
+
+  async function carregaConf(forcar) {
+    if (!forcar && (conf.status === 'loading' || conf.status === 'ok')) return;
+    conf = { status: 'loading', data: null };
+    try {
+      const r = await fetch('/api/conferencia', { credentials: 'same-origin' });
+      if (r.status === 401) { location.href = '/login.html'; return; }
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.erro || r.status);
+      conf = { status: 'ok', data: j };
+      $('conf-sub').textContent = 'Número do pedido na Omie comparado com o nº do pedido gravado no negócio do CRM' +
+        (j.crm_desde ? ' · pedidos da Omie a partir de ' + F.data(j.crm_desde) + ' (primeiro negócio do CRM)' : '') +
+        (j.carga_incompleta ? ' · primeira carga da Omie ainda em andamento' : '');
+    } catch (e) { console.error('[conferencia]', e); conf = { status: 'error', data: null, message: String(e.message || e) }; }
+    redesenha();
+  }
+  // ---- sincronização manual (só administrador)
+  const quando = (s) => (s ? new Date(s).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
+  dash.draw('t-sinc', (tb) => {
+    if (conf.status !== 'ok') return vazio(tb, msgEstado());
+    const L = conf.data.sincronizacoes || [];
+    if (!L.length) return vazio(tb, 'Nenhuma sincronização ainda.');
+    tb.replaceChildren();
+    const cols = [
+      { cls: 'txt', fn: (r) => (r.tipo.startsWith('omie-') ? 'Omie' : 'CRM') }, { cls: 'txt', fn: (r) => r.tipo.replace('omie-', '') },
+      { fn: (r) => quando(r.inicio) }, { fn: (r) => (r.fim ? Math.max(1, Math.round((Date.parse(r.fim) - Date.parse(r.inicio)) / 1000)) + ' s' : 'rodando') },
+      { fn: (r) => F.int((r.negocios || 0)) + (r.tipo.startsWith('omie-') ? ' pedidos' : ' negócios') },
+      { cls: 'txt', fn: (r, td) => { if (r.ok === false) td.classList.add('neg'); return r.ok === false ? 'Erro: ' + (r.erro || '') : r.ok ? (r.erro ? 'Ok (' + r.erro + ')' : 'Ok') : '—'; } },
+    ];
+    for (const r of L) NK.linhaTabela(tb, r, cols);
+  });
+  async function post(fonte, tipo) {
+    const r = await fetch('/api/sync', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fonte, tipo }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.ok === false) throw new Error((fonte === 'omie' ? 'Omie: ' : 'CRM: ') + (j.erro || 'erro ' + r.status));
+    return j;
+  }
+  $('sinc-agora').addEventListener('click', async () => {
+    const bt = $('sinc-agora'), m = $('sinc-msg');
+    bt.disabled = true; m.className = 'nk-msg';
+    try {
+      const so = soErp();
+      let c = null;
+      if (!so) { m.textContent = 'Lendo o CRM… (a primeira vez leva uns 3 minutos)'; c = await post('crm'); }
+      let o, parte = 0;
+      do {
+        parte++;
+        m.textContent = (c ? `CRM ok (${F.int(c.negocios)} negócios). ` : '') + `Lendo a Omie… parte ${parte}` + (o ? ` (${F.int(o.pedidos)} pedidos nesta parte)` : '');
+        o = await post('omie');
+      } while (o.parcial && parte < 30);
+      m.textContent = o.parcial ? 'A carga da Omie ainda não terminou; clique de novo para continuar.' : so ? 'Pronto. Omie atualizada.' : 'Pronto. CRM e Omie atualizados.';
+      m.className = 'nk-msg ' + (o.parcial ? '' : 'ok');
+      dash.refresh();
+    } catch (e) { m.textContent = e.message; m.className = 'nk-msg erro'; }
+    finally { bt.disabled = false; carregaConf(true); }
+  });
+
+  // Releitura completa da Omie, em partes (cada parte até ~4 min); continua sozinha até terminar.
+  $('sinc-tudo').addEventListener('click', async () => {
+    const bt = $('sinc-tudo'), bt2 = $('sinc-agora'), m = $('sinc-msg');
+    bt.disabled = bt2.disabled = true; m.className = 'nk-msg';
+    try {
+      let o, parte = 0, total = 0;
+      do {
+        parte++;
+        m.textContent = `Relendo tudo da Omie… parte ${parte}` + (total ? ` (${F.int(total)} pedidos lidos até agora)` : '') + '. Pode levar alguns minutos; não feche a página.';
+        o = await post('omie', 'completa');
+        total += o.pedidos || 0;
+      } while (o.parcial && parte < 60);
+      m.textContent = o.parcial ? 'A releitura ainda não terminou; clique de novo para continuar de onde parou.'
+        : `Pronto. Omie relida do zero: ${F.int(total)} pedidos` + (o.removidos ? `, ${F.int(o.removidos)} removidos (não existem mais na Omie)` : '') + '.';
+      m.className = 'nk-msg ' + (o.parcial ? '' : 'ok');
+      dash.refresh();
+    } catch (e) { m.textContent = e.message; m.className = 'nk-msg erro'; }
+    finally { bt.disabled = bt2.disabled = false; carregaConf(true); }
+  });
+
+  const redesenha = () => ['t-sinc', 'conf-kpi', 'conf-sit', 'conf-cont', 't-conf', 't-conf-mes'].forEach((n) => dash.draw(n));
+  addEventListener('nk:pagina', (ev) => { if (ev.detail === 'conferencia') carregaConf(); });
+
+  // Linhas do período e vendedor escolhidos.
+  function doPeriodo() {
+    if (conf.status !== 'ok') return null;
+    const d = dash.data('c_periodos');
+    const p = d.status === 'ok' && d.data.length ? NK.per(d.data) : null;
+    const { vendedor } = NK.filtro();
+    return conf.data.linhas.filter((r) => (!p || (r.data && r.data >= p.ini && r.data <= p.fim)) && (vendedor === 'Todos' || r.vendedor === vendedor));
+  }
+  const vazio = (el, msg) => {
+    el.replaceChildren();
+    if (el.tagName === 'TBODY') { const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 11; td.className = 'txt'; td.textContent = msg; tr.appendChild(td); el.appendChild(tr); }
+    else el.textContent = msg;
+  };
+  const msgEstado = () => (conf.status === 'error' ? 'Falha ao carregar: ' + conf.message : 'Carregando…');
+
+  dash.draw('conf-kpi', (el) => {
+    const L = doPeriodo();
+    if (!L) { el.textContent = el.classList.contains('nk-kpi-val') ? '—' : ''; return; }
+    const fo = L.filter((r) => r.omie_etapa === 'Faturado'), fc = L.filter((r) => r.crm_etapa === 'Faturado');
+    const so = fo.reduce((s, r) => s + r.omie_valor, 0), sc = fc.reduce((s, r) => s + r.crm_valor, 0);
+    const comp = L.filter((r) => r.situacao !== 'CRM sem nº do pedido'), ok = comp.filter((r) => r.situacao === 'Confere').length;
+    const v = { omie: F.brl(so), omie_n: F.int(fo.length) + ' pedidos', crm: F.brl(sc), crm_n: F.int(fc.length) + ' negócios',
+      dif: F.brl(sc - so), dif_pct: so ? F.pct((sc - so) / so) + ' sobre a Omie' : '', ok: comp.length ? F.pct(ok / comp.length) : '—',
+      ok_sub: F.int(ok) + ' de ' + F.int(comp.length) + ' pedidos' }[el.dataset.k];
+    el.textContent = v ?? '';
+  });
+
+  dash.draw('conf-cont', (el) => {
+    const L = doPeriodo();
+    el.textContent = L ? F.int(filtra(L).length) + ' na lista' : '—';
+  });
+
+  dash.draw('conf-sit', (el) => {
+    const L = doPeriodo();
+    el.replaceChildren();
+    if (!L) return;
+    const cont = new Map();
+    for (const r of L) cont.set(r.situacao, (cont.get(r.situacao) || 0) + 1);
+    const bt = (rot, chave, n, cor) => {
+      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', String(fsit === chave));
+      if (cor) b.style.setProperty('--cor', cor);
+      b.append(rot + ' '); const x = document.createElement('b'); x.textContent = F.int(n); b.appendChild(x);
+      b.addEventListener('click', () => { fsit = fsit === chave ? '' : chave; lim = 100; redesenha(); });
+      el.appendChild(b);
+    };
+    bt('Todas', '', L.length, 'var(--nk-preto)');
+    for (const s of ORDEM) if (cont.get(s)) bt(s, s, cont.get(s), COR[s]);
+  });
+
+  const filtra = (L) => L.filter((r) => (!fsit || r.situacao === fsit) &&
+    (!q || String(r.pedido || '').includes(q) || String(r.cliente || '').includes(q) || String(r.crm_cliente || '').includes(q) || r.crm_negocios.some((n) => String(n) === q)));
+  const sitTag = (s) => { const t = document.createElement('span'); t.className = 'nk-csit'; t.style.setProperty('--cor', COR[s] || 'var(--nk-c)'); t.textContent = s; return t; };
+  const etapaTag = (e) => { if (!e) return '—'; const t = document.createElement('span'); t.className = 'nk-etapa' + (e === 'Faturado' ? ' fat' : ''); t.textContent = e; return t; };
+
+  dash.draw('t-conf', (tb) => {
+    const L = doPeriodo();
+    if (!L) return vazio(tb, msgEstado());
+    const rows = filtra(L);
+    if (!rows.length) return vazio(tb, 'Nenhum pedido nesse filtro.');
+    const cols = [
+      { cls: 'txt', o: (r) => ORDEM.indexOf(r.situacao), fn: (r) => sitTag(r.situacao) },
+      { o: (r) => Number(r.pedido) || null, fn: (r) => r.pedido || '—' },
+      { cls: 'txt', fn: (r) => r.cliente || '—' },
+      { o: 'data', fn: (r) => F.data(r.data) },
+      { cls: 'txt', o: 'omie_etapa', fn: (r) => etapaTag(r.omie_etapa) },
+      { cls: 'txt', o: 'crm_etapa', fn: (r) => etapaTag(r.crm_etapa) },
+      { o: 'omie_valor', fn: (r) => (r.omie_valor == null ? '—' : F.brl(r.omie_valor)) },
+      { o: 'crm_valor', fn: (r) => (r.crm_valor == null ? '—' : F.brl(r.crm_valor)) },
+      { o: (r) => (r.dif == null ? null : Math.abs(r.dif)), fn: (r, td) => { if (r.dif == null || Math.abs(r.dif) <= 0.05) return '—'; td.classList.add(r.dif < 0 ? 'neg' : 'pos'); return F.brl(r.dif); } },
+      { cls: 'txt esconde-estreito', o: (r) => r.crm_negocios.length, fn: (r) => (r.crm_negocios.length ? r.crm_negocios.map((n) => '#' + n).join(', ') : '—') },
+      { cls: 'txt esconde-estreito', fn: (r) => r.vendedor },
+    ];
+    tb.replaceChildren();
+    for (const r of NK.ordCols(rows, cols, 't-conf').slice(0, lim)) NK.linhaTabela(tb, { ...r, cliente: undefined, _c: r.cliente }, cols.map((c, i) => (i === 2 ? { ...c, fn: (x) => x._c || '—' } : c)));
+    $('conf-mais').hidden = rows.length <= lim;
+  });
+
+  dash.draw('t-conf-mes', (tb) => {
+    const L = doPeriodo();
+    if (!L) return vazio(tb, msgEstado());
+    const m = new Map();
+    for (const r of L) {
+      const k = r.data ? r.data.slice(0, 7) : null; if (!k) continue;
+      const o = m.get(k) || { mes: k, omie: 0, on: 0, crm: 0, cn: 0 };
+      if (r.omie_etapa === 'Faturado') { o.omie += r.omie_valor; o.on += 1; }
+      if (r.crm_etapa === 'Faturado') { o.crm += r.crm_valor; o.cn += 1; }
+      m.set(k, o);
+    }
+    const rows = [...m.values()].filter((o) => o.on || o.cn).map((o) => ({ ...o, dif: o.crm - o.omie, pct: o.omie ? (o.crm - o.omie) / o.omie : null }));
+    if (!rows.length) return vazio(tb, 'Nenhum faturamento no período.');
+    if (!NK.ord['t-conf-mes']) NK.ord['t-conf-mes'] = { i: 0, dir: 'desc' };
+    const cols = [
+      { cls: 'txt', o: 'mes', fn: (r) => F.mesLongo(r.mes) }, { cls: 'forte', o: 'omie', fn: (r) => F.brl(r.omie) }, { o: 'on', fn: (r) => F.int(r.on) },
+      { cls: 'forte', o: 'crm', fn: (r) => F.brl(r.crm) }, { o: 'cn', fn: (r) => F.int(r.cn) },
+      { o: 'dif', fn: (r, td) => { if (Math.abs(r.dif) > 0.05) td.classList.add(r.dif < 0 ? 'neg' : 'pos'); return F.brl(r.dif); } },
+      { o: 'pct', fn: (r) => (r.pct == null ? '—' : F.pct(r.pct)) },
+    ];
+    tb.replaceChildren();
+    for (const r of NK.ordCols(rows, cols, 't-conf-mes')) NK.linhaTabela(tb, { ...r }, cols);
+  });
+
+  $('conf-busca').addEventListener('input', (e) => { q = e.target.value.trim().toUpperCase(); lim = 100; redesenha(); });
+  $('conf-mais').addEventListener('click', () => { lim += 200; dash.draw('t-conf'); });
+  document.querySelectorAll('.nk table[data-ord="t-conf"], .nk table[data-ord="t-conf-mes"]').forEach((t) => NK.marcaOrd(t));
 })();
 </script>
 </div>
